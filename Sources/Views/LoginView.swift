@@ -1,0 +1,143 @@
+import SwiftUI
+
+struct LoginView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var phone = ""
+    @State private var code = ""
+    @State private var sending = false
+    @State private var logging = false
+    @State private var errorText: String?
+    @State private var countdown = 0
+
+    private var phoneReady: Bool { phone.trimmingCharacters(in: .whitespaces).count >= 11 }
+    private var codeReady: Bool { code.trimmingCharacters(in: .whitespaces).count >= 4 }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color.blue.opacity(0.18), Color(uiColor: .systemGroupedBackground)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+
+            ScrollView {
+                VStack(spacing: 26) {
+                    VStack(spacing: 10) {
+                        Image(systemName: "car.fill")
+                            .font(.system(size: 42))
+                            .foregroundStyle(.blue)
+                        Text("GWM 钥匙")
+                            .font(.largeTitle.bold())
+                        Text("长城 / 哈弗 中国区远程车控 · iOS 自签版")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 64)
+
+                    VStack(spacing: 12) {
+                        TextField("手机号（官方 APP 注册号码）", text: $phone)
+                            .keyboardType(.numberPad)
+                            .textContentType(.telephoneNumber)
+                            .padding(14)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground))
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                        HStack(spacing: 10) {
+                            TextField("短信验证码", text: $code)
+                                .keyboardType(.numberPad)
+                                .textContentType(.oneTimeCode)
+                                .padding(14)
+                                .background(Color(uiColor: .secondarySystemGroupedBackground))
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            Button(action: sendCode) {
+                                Text(sending ? "发送中…" : (countdown > 0 ? "\(countdown)s" : "获取验证码"))
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 14)
+                                    .background(Color.blue.opacity(phoneReady && countdown == 0 && !sending ? 0.14 : 0.07))
+                                    .foregroundStyle(phoneReady && countdown == 0 && !sending ? Color.blue : Color.secondary)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                            .disabled(sending || countdown > 0 || !phoneReady)
+                        }
+
+                        Button(action: login) {
+                            HStack(spacing: 8) {
+                                if logging { ProgressView().tint(.white) }
+                                Text(logging ? "登录中…" : "登录并读取车辆")
+                            }
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 15)
+                            .foregroundStyle(.white)
+                            .background(Color.blue.opacity(logging ? 0.7 : (phoneReady && codeReady ? 1 : 0.35)))
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .disabled(logging || !phoneReady || !codeReady)
+                    }
+
+                    if let errorText = errorText, !errorText.isEmpty {
+                        Text(errorText)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 8)
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("说明", systemImage: "info.circle")
+                            .font(.footnote.weight(.semibold))
+                        Text("协议来自开源项目 gwm_cn_ha 与 ha-gwm-ev 对官方 APP 的实现；登录使用手机号 + 短信验证码，token 仅保存在本机 Keychain，不经过任何第三方。\n\n建议使用专用小号登录，避免与官方 APP 互相顶号。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 4)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 40)
+            }
+        }
+    }
+
+    private func sendCode() {
+        errorText = nil
+        sending = true
+        let p = phone.trimmingCharacters(in: .whitespaces)
+        Task {
+            do {
+                try await model.requestCode(phone: p)
+                startCountdown()
+            } catch {
+                errorText = error.localizedDescription
+            }
+            sending = false
+        }
+    }
+
+    private func login() {
+        errorText = nil
+        logging = true
+        let p = phone.trimmingCharacters(in: .whitespaces)
+        let c = code.trimmingCharacters(in: .whitespaces)
+        Task {
+            do {
+                try await model.login(phone: p, code: c)
+            } catch {
+                errorText = error.localizedDescription
+            }
+            logging = false
+        }
+    }
+
+    private func startCountdown() {
+        countdown = 60
+        Task { @MainActor in
+            while countdown > 0 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                countdown -= 1
+            }
+        }
+    }
+}

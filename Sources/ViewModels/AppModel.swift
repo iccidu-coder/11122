@@ -1,0 +1,222 @@
+import Foundation
+import SwiftUI
+import Combine
+
+/// 全局状态：登录会话、车辆、选中车、车况与远控发送。
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var session: GWMSession?
+    @Published var vehicles: [Vehicle] = []
+    @Published var selectedVin: String?
+    @Published var status: VehicleStatus?
+    @Published var lastUpdated: Date?
+    @Published var isLoading = false
+    @Published var isSending = false
+    @Published var statusError: String?
+    @Published var toast: String?
+    @Published var acTemp: Int = 24 {
+        didSet {
+            if acTemp != oldValue {
+                UserDefaults.standard.set(acTemp, forKey: SessionStore.acTempKey)
+            }
+        }
+    }
+
+    private var client: GWMClient?
+    private var toastTask: Task<Void, Never>?
+
+    init() {
+        self.session = SessionStore.loadSession()
+        self.vehicles = SessionStore.loadVehicles()
+        self.selectedVin = UserDefaults.standard.string(forKey: SessionStore.selectedVinKey)
+        if let v = UserDefaults.standard.object(forKey: SessionStore.acTempKey) as? Int {
+            self.acTemp = min(31, max(17, v))
+        }
+        if let s = session {
+            self.client = GWMClient(session: s)
+        }
+        if let vin = selectedVin, let cached = SessionStore.loadCachedStatus(vin: vin) {
+            self.status = VehicleStatus.parse(cached)
+            self.lastUpdated = SessionStore.loadCachedStatusDate(vin: vin)
+        }
+    }
+
+    // MARK: - 派生状态
+
+    var selectedVehicle: Vehicle? {
+        vehicles.first { $0.vin == selectedVin }
+    }
+
+    var isLoggedIn: Bool {
+        session?.loggedIn == true && selectedVin != nil
+    }
+
+    var needsVehicleSelection: Bool {
+        session?.loggedIn == true && selectedVin == nil && !vehicles.isEmpty
+    }
+
+    var platform: GWPlatform {
+        GWPlatform(raw: selectedVehicle?.platform ?? "")
+    }
+
+    // MARK: - 登录
+
+    func requestCode(phone: String) async throws {
+        let c = ensureClient(phone: phone)
+        try await c.requestSMSCode(phone: phone)
+        persistSession()
+    }
+
+    func login(phone: String, code: String) async throws {
+        let c = ensureClient(phone: phone)
+        let list = try await c.loginSMS(phone: phone, code: code)
+        persistSession()
+        vehicles = list
+        SessionStore.saveVehicles(list)
+        if list.count == 1, let only = list.first {
+            selectVehicle(only)
+        }
+    }
+
+    private func ensureClient(phone: String) -> GWMClient {
+        if let c = client { return c }
+        var s = session ?? GWMSession()
+        s.phone = phone
+        let c = GWMClient(session: s)
+        client = c
+        session = s
+        return c
+    }
+
+    func selectVehicle(_ vehicle: Vehicle) {
+        selectedVin = vehicle.vin
+        UserDefaults.standard.set(vehicle.vin, forKey: SessionStore.selectedVinKey)
+        if let cached = SessionStore.loadCachedStatus(vin: vehicle.vin) {
+            status = VehicleStatus.parse(cached)
+            lastUpdated = SessionStore.loadCachedStatusDate(vin: vehicle.vin)
+        } else {
+            status = nil
+            lastUpdated = nil
+        }
+        statusError = nil
+    }
+
+    func logout() {
+        SessionStore.clearAll()
+        session = nil
+        client = nil
+        vehicles = []
+        selectedVin = nil
+        status = nil
+        lastUpdated = nil
+        statusError = nil
+        toast = nil
+    }
+
+    private func persistSession() {
+        if let s = client?.session ?? session {
+            session = s
+            SessionStore.saveSession(s)
+        }
+    }
+
+    // MARK: - 刷新
+
+    func handleBecameActive() async {
+        guard isLoggedIn else { return }
+        if vehicles.isEmpty { await refreshVehicles() }
+        await refreshStatus()
+    }
+
+    func onHomeAppeared() async {
+        if vehicles.isEmpty { await refreshVehicles() }
+        await refreshStatus()
+    }
+
+    func refreshVehicles() async {
+        guard let c = client else { return }
+        do {
+            let list = try await withRetry { try await c.fetchVehicles() }
+            vehicles = list
+            SessionStore.saveVehicles(list)
+            persistSession()
+            if let vin = selectedVin, !list.contains(where: { $0.vin == vin }), let first = list.first {
+                selectVehicle(first)
+            }
+        } catch {
+            // 保留缓存列表，不打断使用
+        }
+    }
+
+    func refreshStatus() async {
+        guard let c = client, let vin = selectedVin, !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let raw = try await withRetry { try await c.fetchStatus(vin: vin) }
+            status = VehicleStatus.parse(raw)
+            lastUpdated = Date()
+            statusError = nil
+            SessionStore.saveCachedStatus(raw, vin: vin, date: Date())
+            persistSession()
+        } catch {
+            statusError = error.localizedDescription
+        }
+    }
+
+    /// 会话类错误（-101 会话失效 / 认证失败）时自动恢复后重试一次。
+    private func withRetry<T>(_ operation: () async throws -> T) async throws -> T {
+        do {
+            return try await operation()
+        } catch let e as GWMError {
+            if case .auth(let msg) = e,
+               msg.contains("会话") || msg.contains("-101") || msg.contains("认证失败") {
+                if let c = client {
+                    try await c.recoverSession()
+                    persistSession()
+                    return try await operation()
+                }
+            }
+            throw e
+        }
+    }
+
+    // MARK: - 远控
+
+    func send(_ spec: CommandSpec) async {
+        guard !isSending, let c = client, let vin = selectedVin else { return }
+        isSending = true
+        defer { isSending = false }
+        do {
+            let plat = platform
+            _ = try await withRetry {
+                try await c.sendCommand(vin: vin, spec: spec, platform: plat.rawString)
+            }
+            persistSession()
+            showToast("「\(spec.title)」已发送，车辆执行约 10~30 秒")
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 7_000_000_000)
+                await self?.refreshStatus()
+            }
+        } catch {
+            showToast("发送失败：\(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - 其他
+
+    func setACTemp(_ value: Int) {
+        acTemp = min(31, max(17, value))
+    }
+
+    func showToast(_ text: String) {
+        toast = text
+        toastTask?.cancel()
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if !Task.isCancelled {
+                self?.toast = nil
+            }
+        }
+    }
+}
