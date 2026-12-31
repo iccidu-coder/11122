@@ -58,6 +58,8 @@ final class GWMClient {
     static let beanTechSendPath = "/app-api/api/v1.0/vehicle/T5/sendCmd"
     static let beanTechTimelyPath = "/app-api/api/v3.0/vehicle/remote-ctrl/timely"
     static let beanTechResultPath = "/app-api/api/v1.0/vehicle/getRemoteCtrlResultT5"
+    /// BeanTech 安防凭证换取接口（哈弗 H6 等车型的 T5/sendCmd 需要）
+    static let beanTechTokenPath = "/app-api/api/v3.0/vehicle/security/generate-token"
 
     static let sourceAppVersion = "2.1.5"
     static let sourceAppCode = "2150"
@@ -322,9 +324,16 @@ final class GWMClient {
     }
 
     /// BeanTech 平台：T5/sendCmd（或鸣笛/闪灯走 remote-ctrl/timely 即时通道）。
+    ///
+    /// 哈弗 H6 等部分 BeanTech 车型对 T5/sendCmd 要求安全凭证：必须先用「车控凭证(securityPwd)」
+    /// 调 security/generate-token 换取 securityToken，再带 `securityToken` 头走 remote-ctrl/timely，
+    /// 否则云端返回 550002「操作类型不能为空」。未配置凭证时退回旧的 T5/sendCmd（坦克 300 等可用）。
     private func sendBeanTechCommand(vin: String, spec: CommandSpec) async throws -> String {
-        let seqNo = randomSequence()
         let timely = AutoAICodes.timelyControlTypes.contains(spec.controlType)
+        if !timely, let credential = SessionStore.loadBeanTechCredential(), !credential.isEmpty {
+            return try await sendBeanTechAuthorizedCommand(vin: vin, spec: spec, credential: credential)
+        }
+        let seqNo = randomSequence()
         var entry: [(String, JValue)] = [("controlType", .string(spec.controlType))]
         if !timely {
             entry.append(("cmdBody", spec.cmdBody.map { JValue.object($0) } ?? .null))
@@ -351,6 +360,100 @@ final class GWMClient {
             vin: vin
         )
         headers["Content-Type"] = "application/json; charset=UTF-8"
+        guard let url = URL(string: Self.beanTechBase + path) else {
+            throw GWMError.schema("远控 URL 构造失败")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = Data(body.utf8)
+        for (k, val) in headers { request.setValue(val, forHTTPHeaderField: k) }
+        let (data, _) = try await perform(request, operation: "send_cmd")
+        _ = try decodeGAppResponse(data, operation: "send_cmd")
+        return seqNo
+    }
+
+    // MARK: - BeanTech 安全凭证通道（哈弗 H6 等）
+
+    /// generate-token 的请求体：`{"eventType":2,"securityPwd":"<凭证>","version":1}`。
+    static func beanTechTokenBody(credential: String) -> String {
+        DotNetJSON.encode(.object([
+            ("eventType", .int(2)),
+            ("securityPwd", .string(credential)),
+            ("version", .int(1)),
+        ]))
+    }
+
+    /// 已授权命令的请求体：不含 isSaveConfig；cmdBody 为空时整体省略。
+    static func beanTechAuthorizedPayload(vin: String, seqNo: String, spec: CommandSpec) -> String {
+        var entry: [(String, JValue)] = [("controlType", .string(spec.controlType))]
+        if let cmdBody = spec.cmdBody {
+            entry.append(("cmdBody", .object(cmdBody)))
+        }
+        return DotNetJSON.encode(.object([
+            ("vin", .string(vin)),
+            ("seqNo", .string(seqNo)),
+            ("sendType", .int(0)),
+            ("commands", .array([.object(entry)])),
+        ]))
+    }
+
+    /// 用安防凭证换取一次性 securityToken（BeanTech 签名，data 为裸 token，不做 G_A 解密）。
+    private func authorizeBeanTech(vin: String, credential: String) async throws -> String {
+        let body = Self.beanTechTokenBody(credential: credential)
+        let timestamp = String(msNow())
+        let nonce = randomNonce()
+        var headers = try beanTechHeaders(
+            method: "POST",
+            path: Self.beanTechTokenPath,
+            nonce: nonce,
+            timestamp: timestamp,
+            parameter: "json=" + body,
+            vin: vin
+        )
+        headers["Content-Type"] = "application/json; charset=UTF-8"
+        guard let url = URL(string: Self.beanTechBase + Self.beanTechTokenPath) else {
+            throw GWMError.schema("凭证 URL 构造失败")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = Data(body.utf8)
+        for (k, val) in headers { request.setValue(val, forHTTPHeaderField: k) }
+        let (data, _) = try await perform(request, operation: "authorize_bean_tech")
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw GWMError.schema("authorize_bean_tech: 响应不是 JSON 对象")
+        }
+        let code = Parse.stringValue(Parse.ciGet(root, "code")) ?? ""
+        if !code.isEmpty && !["0", "000000", "200"].contains(code) {
+            if code == "550002" {
+                throw GWMError.auth("车控凭证无效或已过期（550002），请核对 6 位车控密码后重新生成凭证")
+            }
+            let desc = Parse.stringValue(Parse.ciGet(root, "description")) ?? Parse.stringValue(Parse.ciGet(root, "msg")) ?? ""
+            throw GWMError.auth("authorize_bean_tech: API 返回错误码 \(code) \(desc)")
+        }
+        guard let token = Parse.ciGet(root, "data") as? String, !token.isEmpty else {
+            throw GWMError.schema("authorize_bean_tech: 响应缺少 securityToken")
+        }
+        return token
+    }
+
+    /// 带 securityToken 的 v3 timely 命令（不落 T5/sendCmd）。
+    private func sendBeanTechAuthorizedCommand(vin: String, spec: CommandSpec, credential: String) async throws -> String {
+        let seqNo = randomSequence()
+        let token = try await authorizeBeanTech(vin: vin, credential: credential)
+        let body = Self.beanTechAuthorizedPayload(vin: vin, seqNo: seqNo, spec: spec)
+        let path = Self.beanTechTimelyPath
+        let timestamp = String(msNow())
+        let nonce = randomNonce()
+        var headers = try beanTechHeaders(
+            method: "POST",
+            path: path,
+            nonce: nonce,
+            timestamp: timestamp,
+            parameter: "json=" + body,
+            vin: vin
+        )
+        headers["Content-Type"] = "application/json; charset=UTF-8"
+        headers["securityToken"] = token
         guard let url = URL(string: Self.beanTechBase + path) else {
             throw GWMError.schema("远控 URL 构造失败")
         }
@@ -564,6 +667,9 @@ final class GWMClient {
         if !code.isEmpty && !["0", "000000", "200"].contains(code) {
             if code == "1013" {
                 throw GWMError.riskControl("触发风控(1013)，请先在官方 APP 完成验证后再试")
+            }
+            if code == "550002" {
+                throw GWMError.auth("车辆要求车控凭证(550002)：请到「设置 → 车控凭证」粘贴由 6 位车控密码生成的凭证后再试")
             }
             let desc = Parse.stringValue(Parse.ciGet(root, "description")) ?? Parse.stringValue(Parse.ciGet(root, "msg")) ?? ""
             throw GWMError.auth("\(operation): API 返回错误码 \(code) \(desc)")

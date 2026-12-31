@@ -347,4 +347,27 @@ final class ProtocolTests: XCTestCase {
             XCTFail("cmdBody 缺失")
         }
     }
+
+    // MARK: - BeanTech 安全凭证通道（550002 修复）
+
+    func testBeanTechTokenBody() {
+        XCTAssertEqual(
+            GWMClient.beanTechTokenBody(credential: "Zm9vYmFy"),
+            "{\"eventType\":2,\"securityPwd\":\"Zm9vYmFy\",\"version\":1}"
+        )
+    }
+
+    func testBeanTechAuthorizedPayloadOmitsNilCmdBody() {
+        XCTAssertEqual(
+            GWMClient.beanTechAuthorizedPayload(vin: "LGWEF6A55PH123456", seqNo: "seq1", spec: CarCommands.lock()),
+            "{\"vin\":\"LGWEF6A55PH123456\",\"seqNo\":\"seq1\",\"sendType\":0,\"commands\":[{\"controlType\":\"VEHICLE_LOCK\"}]}"
+        )
+    }
+
+    func testBeanTechAuthorizedPayloadWithCmdBody() {
+        XCTAssertEqual(
+            GWMClient.beanTechAuthorizedPayload(vin: "LGWEF6A55PH123456", seqNo: "seq1", spec: CarCommands.acStart(temp: 24)),
+            "{\"vin\":\"LGWEF6A55PH123456\",\"seqNo\":\"seq1\",\"sendType\":0,\"commands\":[{\"controlType\":\"AIR_CONDITIONER_START\",\"cmdBody\":{\"allowStartEng\":1,\"operationTime\":900,\"temperature\":24}}]}"
+        )
+    }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @State private var credentialInput: String = ""
 
     private var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
@@ -34,6 +35,35 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("车控凭证（安防密码）") {
+                    if model.platform.usesBeanTech {
+                        SecureField("粘贴车控凭证（约 64 位）", text: $credentialInput)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        HStack {
+                            Button("保存凭证") {
+                                model.setBeanTechCredential(credentialInput)
+                                credentialInput = model.beanTechCredential ?? ""
+                            }
+                            Spacer()
+                            if model.hasBeanTechCredential {
+                                Button("清除", role: .destructive) {
+                                    credentialInput = ""
+                                    model.setBeanTechCredential("")
+                                }
+                            }
+                        }
+                        LabeledContent("状态", value: model.hasBeanTechCredential ? "已配置" : "未配置")
+                        Text("哈弗 H6 等 BeanTech 车型下发锁车、空调、启动等指令时，云端要求携带安防凭证，否则报 550002「操作类型不能为空」（鸣笛/闪灯不受影响）。凭证由 6 位车控密码（哈弗智家 APP 里的安全码）离线编码得到，本机只保存凭证、不保存密码本身；修改车控密码后需重新生成并填写。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("当前平台（\(model.platform.displayName)）不使用车控凭证，无需填写。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 Section("账号") {
                     LabeledContent("手机号", value: maskedPhone(model.session?.phone ?? ""))
                     Button("立即刷新车况") {
@@ -54,6 +84,9 @@ struct SettingsView: View {
             }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                credentialInput = model.beanTechCredential ?? ""
+            }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") { dismiss() }

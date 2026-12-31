@@ -80,6 +80,7 @@ open GWMKey.xcodeproj
 4. 指令经云端转发，发出后车辆执行约 10~30 秒（深度休眠更久），App 会在 7 秒后自动刷新一次车况，也可下拉手动刷新。
 5. **Siri / 快捷指令**：打开「快捷指令」APP → 新建 → 搜索「GWM 钥匙」或「远程锁车」等动作，加入指令后挂到锁屏小组件 / 控制中心 / 轻点背面 / 喊 Siri。系统设置 → Siri 与搜索里也能看到「GWM 钥匙」提供的快捷指令建议。
 6. 若提示「触发风控(1013)」：先去官方 APP 登录一次该小号完成验证，再回来重试。若提示会话失效（-101 / 认证失败）：App 会自动尝试恢复并重试一次，仍失败请退出重新短信登录。
+7. **车控凭证（哈弗 H6 等 BeanTech 车型必填）**：若下发锁车 / 空调 / 启动等指令时提示 `550002 操作类型不能为空`（鸣笛、闪灯正常），说明车辆要求安全凭证。到官方 APP（哈弗智家）的安防设置里确认 6 位「车控密码 / 安防密码」，用 `ha-gwm-ev` 的 `bean_tech_lock` 编码器把它编码成 `securityPwd` 凭证（6 位 PIN → `md5_hex(pin)` → 官方 ARM64 编码例程 → base64），然后到 App「设置 → 车控凭证」粘贴保存即可。凭证只存本机 Keychain；修改车控密码后需重新生成。凭证通道的流程：`POST /app-api/api/v3.0/vehicle/security/generate-token`（`{"eventType":2,"securityPwd":"…","version":1}`）换 `securityToken`，再带 `securityToken` 头 `POST /app-api/api/v3.0/vehicle/remote-ctrl/timely`。
 
 ## 平台与指令支持
 

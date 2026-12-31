@@ -27,6 +27,30 @@ enum SessionStore {
         Keychain.delete(service: service, account: account)
     }
 
+    // MARK: - BeanTech 车控凭证（securityPwd，由 6 位车控密码离线编码得到）
+
+    static let credentialAccount = "beanTechCredential"
+
+    static func saveBeanTechCredential(_ credential: String) {
+        let trimmed = credential.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            clearBeanTechCredential()
+            return
+        }
+        Keychain.set(Data(trimmed.utf8), service: service, account: credentialAccount)
+    }
+
+    static func loadBeanTechCredential() -> String? {
+        guard let data = Keychain.get(service: service, account: credentialAccount),
+              let text = String(data: data, encoding: .utf8),
+              !text.isEmpty else { return nil }
+        return text
+    }
+
+    static func clearBeanTechCredential() {
+        Keychain.delete(service: service, account: credentialAccount)
+    }
+
     // MARK: 车辆
 
     static func saveVehicles(_ vehicles: [Vehicle]) {

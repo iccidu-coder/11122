@@ -21,6 +21,8 @@ final class AppModel: ObservableObject {
             }
         }
     }
+    /// BeanTech 车控凭证（securityPwd），来自设置页；仅保存在本机 Keychain
+    @Published var beanTechCredential: String?
 
     private var client: GWMClient?
     private var toastTask: Task<Void, Never>?
@@ -38,6 +40,25 @@ final class AppModel: ObservableObject {
         if let vin = selectedVin, let cached = SessionStore.loadCachedStatus(vin: vin) {
             self.status = VehicleStatus.parse(cached)
             self.lastUpdated = SessionStore.loadCachedStatusDate(vin: vin)
+        }
+        self.beanTechCredential = SessionStore.loadBeanTechCredential()
+    }
+
+    var hasBeanTechCredential: Bool {
+        !(beanTechCredential ?? "").isEmpty
+    }
+
+    /// 保存 / 清除 BeanTech 车控凭证（空串表示清除）。
+    func setBeanTechCredential(_ raw: String) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            SessionStore.clearBeanTechCredential()
+            beanTechCredential = nil
+            showToast("已清除车控凭证")
+        } else {
+            SessionStore.saveBeanTechCredential(trimmed)
+            beanTechCredential = trimmed
+            showToast("车控凭证已保存")
         }
     }
 
