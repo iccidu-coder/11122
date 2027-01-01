@@ -1,9 +1,11 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var credentialInput: String = ""
+    @State private var showRawStatus = false
 
     private var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
@@ -75,6 +77,20 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("高级") {
+                    Button {
+                        showRawStatus = true
+                    } label: {
+                        LabeledContent("原始车况 JSON", value: model.rawStatusText == nil ? "暂无" : "查看")
+                    }
+                    .disabled(model.rawStatusText == nil)
+                    if !model.commandHistory.isEmpty {
+                        Button("清空操作记录（\(model.commandHistory.count) 条）", role: .destructive) {
+                            model.clearHistory()
+                        }
+                    }
+                }
+
                 Section("关于") {
                     Text("非官方工具，仅用于控制本人车辆。\n\n协议来自开源社区对长城汽车官方 APP 的实现（chaosl1996/gwm_cn_ha、moryoav/ha-gwm-ev），云端接口随时可能变更，若失效请关注上游更新。\n\n登录 token 仅保存在本机 Keychain，不经过任何第三方服务器。\n\n建议使用与官方 APP 不同的专用小号，否则可能互相顶号。\n\n所有远控请仅在停车、安全的环境下操作，车辆实际状态以官方 APP 为准。")
                         .font(.footnote)
@@ -87,7 +103,43 @@ struct SettingsView: View {
             .onAppear {
                 credentialInput = model.beanTechCredential ?? ""
             }
+            .sheet(isPresented: $showRawStatus) {
+                RawStatusSheet(text: model.rawStatusText ?? "暂无车况数据")
+            }
             .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+/// 原始车况 JSON 查看（调试字段名 / 复制反馈用）
+struct RawStatusSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let text: String
+    @State private var copied = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(text)
+                    .font(.system(size: 11, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+            }
+            .background(Color(uiColor: .secondarySystemGroupedBackground))
+            .navigationTitle("原始车况 JSON")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button(copied ? "已复制" : "复制") {
+                        UIPasteboard.general.string = text
+                        copied = true
+                    }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") { dismiss() }
                 }

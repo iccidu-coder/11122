@@ -10,6 +10,7 @@ enum SessionStore {
     static let selectedVinKey = "gwm.selectedVin"
     static let acTempKey = "gwm.acTemp"
     static let phoneKey = "gwm.phone"
+    static let historyKey = "gwm.commandHistory"
 
     // MARK: 会话（Keychain）
 
@@ -83,6 +84,19 @@ enum SessionStore {
         return t > 0 ? Date(timeIntervalSince1970: t) : nil
     }
 
+    // MARK: 操作记录
+
+    static func saveHistory(_ entries: [CommandLogEntry]) {
+        if let data = try? JSONEncoder().encode(entries) {
+            UserDefaults.standard.set(data, forKey: historyKey)
+        }
+    }
+
+    static func loadHistory() -> [CommandLogEntry] {
+        guard let data = UserDefaults.standard.data(forKey: historyKey) else { return [] }
+        return (try? JSONDecoder().decode([CommandLogEntry].self, from: data)) ?? []
+    }
+
     // MARK: 清空
 
     static func clearAll() {
@@ -95,6 +109,7 @@ enum SessionStore {
         d.removeObject(forKey: vehiclesKey)
         d.removeObject(forKey: selectedVinKey)
         d.removeObject(forKey: phoneKey)
+        d.removeObject(forKey: historyKey)
     }
 }
 

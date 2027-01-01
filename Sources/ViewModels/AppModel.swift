@@ -23,6 +23,10 @@ final class AppModel: ObservableObject {
     }
     /// BeanTech 车控凭证（securityPwd），来自设置页；仅保存在本机 Keychain
     @Published var beanTechCredential: String?
+    /// 最近一次车况的原始 JSON（仅供设置页调试查看）
+    @Published var rawStatusText: String?
+    /// 远程操作记录（最新的在前，最多 30 条）
+    @Published var commandHistory: [CommandLogEntry] = []
 
     private var client: GWMClient?
     private var toastTask: Task<Void, Never>?
@@ -40,8 +44,28 @@ final class AppModel: ObservableObject {
         if let vin = selectedVin, let cached = SessionStore.loadCachedStatus(vin: vin) {
             self.status = VehicleStatus.parse(cached)
             self.lastUpdated = SessionStore.loadCachedStatusDate(vin: vin)
+            self.rawStatusText = AppModel.prettyJSON(cached)
         }
         self.beanTechCredential = SessionStore.loadBeanTechCredential()
+        self.commandHistory = SessionStore.loadHistory()
+    }
+
+    /// 把原始车况字典格式化为可读 JSON 文本。
+    static func prettyJSON(_ raw: [String: Any]) -> String? {
+        guard let data = try? JSONSerialization.data(withJSONObject: raw, options: [.prettyPrinted, .sortedKeys]) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func recordHistory(title: String, success: Bool, detail: String) {
+        let entry = CommandLogEntry(date: Date(), title: title, success: success, detail: detail)
+        commandHistory.insert(entry, at: 0)
+        if commandHistory.count > 30 { commandHistory = Array(commandHistory.prefix(30)) }
+        SessionStore.saveHistory(commandHistory)
+    }
+
+    func clearHistory() {
+        commandHistory = []
+        SessionStore.saveHistory([])
     }
 
     var hasBeanTechCredential: Bool {
@@ -115,9 +139,11 @@ final class AppModel: ObservableObject {
         if let cached = SessionStore.loadCachedStatus(vin: vehicle.vin) {
             status = VehicleStatus.parse(cached)
             lastUpdated = SessionStore.loadCachedStatusDate(vin: vehicle.vin)
+            rawStatusText = AppModel.prettyJSON(cached)
         } else {
             status = nil
             lastUpdated = nil
+            rawStatusText = nil
         }
         statusError = nil
     }
@@ -132,6 +158,8 @@ final class AppModel: ObservableObject {
         lastUpdated = nil
         statusError = nil
         toast = nil
+        rawStatusText = nil
+        commandHistory = []
     }
 
     private func persistSession() {
@@ -178,6 +206,7 @@ final class AppModel: ObservableObject {
             status = VehicleStatus.parse(raw)
             lastUpdated = Date()
             statusError = nil
+            rawStatusText = AppModel.prettyJSON(raw)
             SessionStore.saveCachedStatus(raw, vin: vin, date: Date())
             persistSession()
         } catch {
@@ -214,12 +243,14 @@ final class AppModel: ObservableObject {
                 try await c.sendCommand(vin: vin, spec: spec, platform: plat.rawString)
             }
             persistSession()
+            recordHistory(title: spec.title, success: true, detail: "已发送，车辆执行约 10~30 秒")
             showToast("「\(spec.title)」已发送，车辆执行约 10~30 秒")
             Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 7_000_000_000)
                 await self?.refreshStatus()
             }
         } catch {
+            recordHistory(title: spec.title, success: false, detail: error.localizedDescription)
             showToast("发送失败：\(error.localizedDescription)")
         }
     }

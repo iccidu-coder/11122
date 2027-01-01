@@ -8,10 +8,7 @@ struct ControlSections: View {
     var body: some View {
         let plat = model.platform
         VStack(spacing: 14) {
-            Text("远程控制")
-                .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 2)
+            SectionHeader(title: "远程控制", systemImage: "dot.radiowaves.left.and.right", trailing: plat.displayName)
 
             if plat.usesBeanTech {
                 acCard
@@ -26,11 +23,6 @@ struct ControlSections: View {
             findCard
             windowCard
             engineCard
-
-            if plat.usesBeanTech {
-                // 舒适类已在上方按 BeanTech 展示，这里无需重复
-                EmptyView()
-            }
         }
     }
 
@@ -48,7 +40,8 @@ struct ControlSections: View {
                     Spacer()
                     VStack(spacing: 2) {
                         Text("\(model.acTemp)℃")
-                            .font(.title.bold())
+                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .foregroundStyle(Theme.cyan)
                             .monospacedDigit()
                         Text("目标温度 17~31℃")
                             .font(.caption2)
@@ -62,17 +55,32 @@ struct ControlSections: View {
                     }
                 }
                 .font(.title2)
-                .foregroundStyle(.blue)
+                .foregroundStyle(Theme.blue)
+
+                Slider(
+                    value: Binding(
+                        get: { Double(model.acTemp) },
+                        set: { model.setACTemp(Int($0.rounded())) }
+                    ),
+                    in: 17...31,
+                    step: 1
+                )
+                .tint(Theme.cyan)
 
                 if let current = model.status?.cabinTemp {
-                    Text(String(format: "当前车厢温度 %.0f℃；开启后自动允许启动发动机进行预热 / 预冷。", current))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 6) {
+                        Image(systemName: "thermometer.medium")
+                            .font(.caption)
+                        Text(String(format: "当前车厢温度 %.0f℃；开启后自动允许启动发动机进行预热 / 预冷。", current))
+                            .font(.caption)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 HStack(spacing: 10) {
-                    ActionButton(title: "开启空调", systemImage: "snowflake", tint: .cyan, filled: true, disabled: model.isSending) {
+                    ActionButton(title: "开启空调", systemImage: "snowflake", tint: Theme.cyan, filled: true, disabled: model.isSending) {
                         onRequest(CarCommands.acStart(temp: model.acTemp))
                     }
                     ActionButton(title: "关闭空调", systemImage: "xmark", tint: .gray, filled: false, disabled: model.isSending) {

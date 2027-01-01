@@ -389,3 +389,36 @@ struct VehicleStatus: Equatable {
         return info
     }
 }
+
+// MARK: - 操作记录
+
+/// 一条远控操作记录（本地保存，用于首页「最近操作」与设置页历史）。
+struct CommandLogEntry: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    let date: Date
+    let title: String
+    let success: Bool
+    let detail: String
+}
+
+// MARK: - 车况提醒
+
+extension VehicleStatus {
+    /// 需要用户留意的异常/未关提醒（不含车锁状态，车锁在首页顶部单独强调）。
+    var warnings: [String] {
+        var out: [String] = []
+        if doorFrontLeft == true || doorFrontRight == true || doorRearLeft == true || doorRearRight == true {
+            out.append("车门未关")
+        }
+        if doorTrunk == true { out.append("后备箱未关") }
+        if hood == true { out.append("引擎盖未关") }
+        if windowFrontLeft == true || windowFrontRight == true || windowRearLeft == true || windowRearRight == true {
+            out.append("车窗未关")
+        }
+        if sunroof == true { out.append("天窗未关") }
+        if anyTirePressureAlarm { out.append("胎压异常") }
+        if oilAlarm == true { out.append("油量报警") }
+        if let f = fuelVolume, f > 0, f < 8 { out.append("油量偏低") }
+        return out
+    }
+}
