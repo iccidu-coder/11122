@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var credentialInput: String = ""
     @State private var showRawStatus = false
+    @State private var showLook = false
 
     private var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
@@ -34,6 +35,14 @@ struct SettingsView: View {
                         } label: {
                             LabeledContent("切换车辆", value: "共 \(model.vehicles.count) 辆")
                         }
+                    }
+                }
+
+                Section("车辆外观") {
+                    Button {
+                        showLook = true
+                    } label: {
+                        LabeledContent("车身颜色 / 车牌号", value: model.plate.isEmpty ? model.paint.name : "\(model.paint.name) · \(model.plate)")
                     }
                 }
 
@@ -117,6 +126,9 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showRawStatus) {
                 RawStatusSheet(text: model.rawStatusText ?? "暂无车况数据")
+            }
+            .sheet(isPresented: $showLook) {
+                VehicleLookSheet()
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

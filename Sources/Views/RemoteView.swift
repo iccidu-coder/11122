@@ -125,30 +125,27 @@ struct RemoteView: View {
             ZStack {
                 Ellipse()
                     .fill(Pal.mint.opacity(0.10))
-                    .frame(width: 230, height: 84)
-                    .blur(radius: 10)
-                Image(systemName: "car.side.fill")
-                    .font(.system(size: 88))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [Color(red: 0.66, green: 0.71, blue: 0.75), Color(red: 0.36, green: 0.41, blue: 0.46)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .shadow(color: Color.black.opacity(0.18), radius: 7, x: 0, y: 7)
+                    .frame(width: 230, height: 80)
+                    .blur(radius: 12)
+                CarArtView(paint: model.paint)
+                    .frame(height: 116)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 102)
+            .frame(height: 122)
 
             HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(model.selectedVehicle?.displayName ?? "我的座驾")
                         .font(.system(size: 17, weight: .bold))
                         .lineLimit(1)
-                    Text(maskedVin(model.selectedVehicle?.vin ?? ""))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 6) {
+                        if !model.plate.isEmpty {
+                            PlateBadge(text: model.plate)
+                        }
+                        Text(maskedVin(model.selectedVehicle?.vin ?? ""))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 4)
                 Pill(text: statusChipText, systemImage: statusChipIcon, color: statusChipColor)

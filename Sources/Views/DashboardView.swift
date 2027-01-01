@@ -17,6 +17,7 @@ func agoText(_ date: Date?) -> String {
 struct DashboardView: View {
     @EnvironmentObject var model: AppModel
     @State private var showSettings = false
+    @State private var showLook = false
     @State private var pendingSpec: CommandSpec?
     var goRemote: () -> Void
 
@@ -52,6 +53,9 @@ struct DashboardView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsView()
+        }
+        .sheet(isPresented: $showLook) {
+            VehicleLookSheet()
         }
         .confirmationDialog(
             pendingSpec?.confirmMessage ?? "",
@@ -200,24 +204,28 @@ struct DashboardView: View {
             ZStack {
                 Ellipse()
                     .fill(Pal.mint.opacity(0.10))
-                    .frame(width: 250, height: 96)
-                    .blur(radius: 10)
-                Image(systemName: "car.side.fill")
-                    .font(.system(size: 100))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [Color(red: 0.66, green: 0.71, blue: 0.75), Color(red: 0.36, green: 0.41, blue: 0.46)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .shadow(color: Color.black.opacity(0.18), radius: 8, x: 0, y: 8)
+                    .frame(width: 250, height: 92)
+                    .blur(radius: 12)
+                CarArtView(paint: model.paint)
+                    .frame(height: 128)
+                    .padding(.horizontal, 2)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 118)
+            .frame(height: 136)
+            .contentShape(Rectangle())
+            .onTapGesture { showLook = true }
+
+            Text("轻点车辆可设置颜色 / 车牌")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 2)
 
             HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
+                    if !model.plate.isEmpty {
+                        PlateBadge(text: model.plate)
+                    }
                     Text(maskedVin(model.selectedVehicle?.vin ?? ""))
                         .font(.caption2)
                         .foregroundStyle(.secondary)

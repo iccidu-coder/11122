@@ -35,6 +35,9 @@ final class AppModel: ObservableObject {
     @Published var rawStatusText: String?
     /// 远程操作记录（最新的在前，最多 30 条）
     @Published var commandHistory: [CommandLogEntry] = []
+    /// 车辆外观（按 VIN 存本机）：车牌号、车身颜色
+    @Published var plate: String = ""
+    @Published var paintId: String = CarPaint.obsidian.rawValue
 
     private var client: GWMClient?
     private var toastTask: Task<Void, Never>?
@@ -60,6 +63,47 @@ final class AppModel: ObservableObject {
         }
         self.beanTechCredential = SessionStore.loadBeanTechCredential()
         self.commandHistory = SessionStore.loadHistory()
+        loadLook(for: selectedVin)
+    }
+
+    // MARK: - 车辆外观（按 VIN 存本机）
+
+    private func loadLook(for vin: String?) {
+        guard let vin = vin, !vin.isEmpty else {
+            plate = ""
+            paintId = CarPaint.obsidian.rawValue
+            return
+        }
+        plate = UserDefaults.standard.string(forKey: "gwm.plate.\(vin)") ?? ""
+        let storedPaint = UserDefaults.standard.string(forKey: "gwm.paint.\(vin)") ?? CarPaint.obsidian.rawValue
+        paintId = CarPaint(rawValue: storedPaint) != nil ? storedPaint : CarPaint.obsidian.rawValue
+    }
+
+    /// 当前车身颜色
+    var paint: CarPaint {
+        CarPaint(rawValue: paintId) ?? .obsidian
+    }
+
+    /// 设置车牌号（空串表示清除；字母自动转大写，忽略空白）
+    func setPlate(_ raw: String) {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: " ", with: "")
+            .uppercased()
+        plate = cleaned
+        guard let vin = selectedVin, !vin.isEmpty else { return }
+        if cleaned.isEmpty {
+            UserDefaults.standard.removeObject(forKey: "gwm.plate.\(vin)")
+        } else {
+            UserDefaults.standard.set(cleaned, forKey: "gwm.plate.\(vin)")
+        }
+    }
+
+    /// 设置车身颜色（CarPaint.rawValue）
+    func setPaint(_ id: String) {
+        guard CarPaint(rawValue: id) != nil else { return }
+        paintId = id
+        guard let vin = selectedVin, !vin.isEmpty else { return }
+        UserDefaults.standard.set(id, forKey: "gwm.paint.\(vin)")
     }
 
     /// 把原始车况字典格式化为可读 JSON 文本。
@@ -164,6 +208,7 @@ final class AppModel: ObservableObject {
             rawStatusText = nil
         }
         statusError = nil
+        loadLook(for: vehicle.vin)
     }
 
     func logout() {
@@ -178,6 +223,8 @@ final class AppModel: ObservableObject {
         toast = nil
         rawStatusText = nil
         commandHistory = []
+        plate = ""
+        paintId = CarPaint.obsidian.rawValue
     }
 
     private func persistSession() {

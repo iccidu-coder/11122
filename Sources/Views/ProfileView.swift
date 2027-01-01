@@ -8,6 +8,7 @@ struct ProfileView: View {
     @State private var showCredential = false
     @State private var showRaw = false
     @State private var showHistory = false
+    @State private var showLook = false
     @State private var showLogoutConfirm = false
 
     private var version: String {
@@ -23,6 +24,11 @@ struct ProfileView: View {
     private var appearanceIcon: String {
         if appearance == 2 { return "moon.fill" }
         return "sun.max.fill"
+    }
+
+    private var lookSummary: String {
+        let carPaint = model.paint.name
+        return model.plate.isEmpty ? carPaint : "\(carPaint) · \(model.plate)"
     }
 
     var body: some View {
@@ -43,6 +49,7 @@ struct ProfileView: View {
         .sheet(isPresented: $showCredential) { CredentialSheet() }
         .sheet(isPresented: $showRaw) { RawStatusSheet(text: model.rawStatusText ?? "暂无车况数据") }
         .sheet(isPresented: $showHistory) { HistorySheet() }
+        .sheet(isPresented: $showLook) { VehicleLookSheet() }
         .confirmationDialog("退出登录并清除本机会话？", isPresented: $showLogoutConfirm, titleVisibility: .visible) {
             Button("退出登录", role: .destructive) {
                 model.logout()
@@ -165,6 +172,10 @@ struct ProfileView: View {
         VStack(spacing: 0) {
             menuRow(icon: "sun.max.fill", tint: Pal.amber, title: "外观模式", value: appearanceText) {
                 appearance = (appearance + 1) % 3
+            }
+            divider
+            menuRow(icon: "paintpalette.fill", tint: Pal.mintDeep, title: "车辆外观（颜色 / 车牌）", value: lookSummary) {
+                showLook = true
             }
             divider
             menuRow(icon: "arrow.clockwise", tint: Pal.blue, title: "刷新车况", value: agoText(model.lastUpdated)) {
