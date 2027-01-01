@@ -21,6 +21,14 @@ final class AppModel: ObservableObject {
             }
         }
     }
+    /// 远程空调 / 启动的运行时长（分钟，5~30，步进 5）
+    @Published var acMinutes: Int = 15 {
+        didSet {
+            if acMinutes != oldValue {
+                UserDefaults.standard.set(acMinutes, forKey: SessionStore.acMinutesKey)
+            }
+        }
+    }
     /// BeanTech 车控凭证（securityPwd），来自设置页；仅保存在本机 Keychain
     @Published var beanTechCredential: String?
     /// 最近一次车况的原始 JSON（仅供设置页调试查看）
@@ -37,6 +45,10 @@ final class AppModel: ObservableObject {
         self.selectedVin = UserDefaults.standard.string(forKey: SessionStore.selectedVinKey)
         if let v = UserDefaults.standard.object(forKey: SessionStore.acTempKey) as? Int {
             self.acTemp = min(31, max(17, v))
+        }
+        let storedMinutes = UserDefaults.standard.integer(forKey: SessionStore.acMinutesKey)
+        if storedMinutes > 0 {
+            self.acMinutes = min(30, max(5, storedMinutes))
         }
         if let s = session {
             self.client = GWMClient(session: s)
@@ -209,6 +221,9 @@ final class AppModel: ObservableObject {
             rawStatusText = AppModel.prettyJSON(raw)
             SessionStore.saveCachedStatus(raw, vin: vin, date: Date())
             persistSession()
+            if let mileage = status?.mileage {
+                TripStore.shared.record(mileage: mileage)
+            }
         } catch {
             statusError = error.localizedDescription
         }
@@ -259,6 +274,10 @@ final class AppModel: ObservableObject {
 
     func setACTemp(_ value: Int) {
         acTemp = min(31, max(17, value))
+    }
+
+    func setACMinutes(_ value: Int) {
+        acMinutes = min(30, max(5, value))
     }
 
     func showToast(_ text: String) {

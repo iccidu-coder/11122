@@ -67,17 +67,18 @@ enum CarCommands {
     }
 
     // MARK: 远程空调（仅 BeanTech 平台有独立空调指令）
-    static func acStart(temp: Int) -> CommandSpec {
+    static func acStart(temp: Int, minutes: Int = 15) -> CommandSpec {
         let t = min(31, max(17, temp))
+        let mins = min(60, max(5, minutes))
         return CommandSpec(
             controlType: "AIR_CONDITIONER_START",
             title: "开启空调",
             cmdBody: [
                 ("allowStartEng", .int(1)),
-                ("operationTime", .int(engineDefrostSeconds)),
+                ("operationTime", .int(mins * 60)),
                 ("temperature", .int(t)),
             ],
-            confirmMessage: "远程开启空调 \(t)℃（运行 15 分钟，燃油车允许自动启动发动机）？"
+            confirmMessage: "远程开启空调 \(t)℃（运行 \(mins) 分钟，燃油车允许自动启动发动机）？"
         )
     }
 

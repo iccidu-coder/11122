@@ -9,6 +9,7 @@ enum SessionStore {
     static let vehiclesKey = "gwm.vehicles"
     static let selectedVinKey = "gwm.selectedVin"
     static let acTempKey = "gwm.acTemp"
+    static let acMinutesKey = "gwm.acMinutes"
     static let phoneKey = "gwm.phone"
     static let historyKey = "gwm.commandHistory"
 

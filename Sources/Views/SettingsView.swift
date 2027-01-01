@@ -98,8 +98,11 @@ struct SettingsView: View {
                     LabeledContent("版本", value: version)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Pal.bg.ignoresSafeArea())
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
+            .tint(Pal.mintDeep)
             .onAppear {
                 credentialInput = model.beanTechCredential ?? ""
             }
@@ -130,7 +133,7 @@ struct RawStatusSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
             }
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
+            .background(Pal.bg.ignoresSafeArea())
             .navigationTitle("原始车况 JSON")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

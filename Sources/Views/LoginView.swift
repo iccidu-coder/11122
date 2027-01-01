@@ -15,7 +15,7 @@ struct LoginView: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Color.blue.opacity(0.18), Color(uiColor: .systemGroupedBackground)],
+                colors: [Pal.mint.opacity(0.30), Pal.bg],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -26,7 +26,7 @@ struct LoginView: View {
                     VStack(spacing: 10) {
                         Image(systemName: "car.fill")
                             .font(.system(size: 42))
-                            .foregroundStyle(.blue)
+                            .foregroundStyle(Pal.mintDeep)
                         Text("GWM 钥匙")
                             .font(.largeTitle.bold())
                         Text("长城 / 哈弗 中国区远程车控 · iOS 自签版")
@@ -40,7 +40,7 @@ struct LoginView: View {
                             .keyboardType(.numberPad)
                             .textContentType(.telephoneNumber)
                             .padding(14)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground))
+                            .background(Pal.card)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                         HStack(spacing: 10) {
@@ -48,15 +48,15 @@ struct LoginView: View {
                                 .keyboardType(.numberPad)
                                 .textContentType(.oneTimeCode)
                                 .padding(14)
-                                .background(Color(uiColor: .secondarySystemGroupedBackground))
+                                .background(Pal.card)
                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             Button(action: sendCode) {
                                 Text(sending ? "发送中…" : (countdown > 0 ? "\(countdown)s" : "获取验证码"))
                                     .font(.subheadline.weight(.semibold))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 14)
-                                    .background(Color.blue.opacity(phoneReady && countdown == 0 && !sending ? 0.14 : 0.07))
-                                    .foregroundStyle(phoneReady && countdown == 0 && !sending ? Color.blue : Color.secondary)
+                                    .background(Pal.mintDeep.opacity(phoneReady && countdown == 0 && !sending ? 0.14 : 0.07))
+                                    .foregroundStyle(phoneReady && countdown == 0 && !sending ? Pal.mintDeep : Color.secondary)
                                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                             .disabled(sending || countdown > 0 || !phoneReady)
@@ -71,7 +71,7 @@ struct LoginView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 15)
                             .foregroundStyle(.white)
-                            .background(Color.blue.opacity(logging ? 0.7 : (phoneReady && codeReady ? 1 : 0.35)))
+                            .background(Pal.mintDeep.opacity(logging ? 0.7 : (phoneReady && codeReady ? 1 : 0.35)))
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         .disabled(logging || !phoneReady || !codeReady)
