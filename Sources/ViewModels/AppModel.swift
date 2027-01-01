@@ -84,18 +84,24 @@ final class AppModel: ObservableObject {
         !(beanTechCredential ?? "").isEmpty
     }
 
-    /// 保存 / 清除 BeanTech 车控凭证（空串表示清除）。
-    func setBeanTechCredential(_ raw: String) {
+    /// 保存 / 清除 BeanTech 车控凭证（空串表示清除）。凭证必须是 64 位 base64 编码串。
+    @discardableResult
+    func setBeanTechCredential(_ raw: String) -> Bool {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             SessionStore.clearBeanTechCredential()
             beanTechCredential = nil
             showToast("已清除车控凭证")
-        } else {
-            SessionStore.saveBeanTechCredential(trimmed)
-            beanTechCredential = trimmed
-            showToast("车控凭证已保存")
+            return true
         }
+        guard let normalized = SessionStore.normalizeBeanTechCredential(trimmed) else {
+            showToast("凭证格式不对：应为 64 位编码凭证（不是 6 位车控密码）")
+            return false
+        }
+        SessionStore.saveBeanTechCredential(normalized)
+        beanTechCredential = normalized
+        showToast("车控凭证已保存")
+        return true
     }
 
     // MARK: - 派生状态
@@ -225,7 +231,13 @@ final class AppModel: ObservableObject {
                 TripStore.shared.record(mileage: mileage)
             }
         } catch {
-            statusError = error.localizedDescription
+            let msg = error.localizedDescription
+            let lower = msg.lowercased()
+            // 请求被取消（切后台、下拉刷新打断等）不算错误，不打扰用户
+            if lower.contains("cancelled") || lower.contains("canceled") || (error as NSError).code == NSURLErrorCancelled {
+                return
+            }
+            statusError = msg
         }
     }
 

@@ -254,6 +254,15 @@ struct CredentialSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
 
+    /// 去掉空白 / 整行输出前缀后是否符合 64 位 base64 凭证格式
+    private var normalized: String? {
+        SessionStore.normalizeBeanTechCredential(input)
+    }
+
+    private var hasInput: Bool {
+        !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -268,20 +277,30 @@ struct CredentialSheet: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    Text("哈弗 H6 等 BeanTech 车型下发锁车、空调、启动等指令时，云端要求携带安防凭证，否则会返回 550002「操作类型不能为空」（鸣笛、闪灯不受影响）。\n\n凭证由 6 位车控密码（哈弗智家 APP 里的安全码）离线编码得到，本机只保存凭证、不保存密码本身。修改车控密码后需要重新生成并填写。")
+                    Text("哈弗 H6 等 BeanTech 车型下发锁车、空调、启动等指令时，云端要求携带安防凭证，否则会返回 550002「操作类型不能为空」（鸣笛、闪灯不受影响）。\n\n凭证由 6 位车控密码（哈弗智家 APP 里的安全码）离线编码得到，本机只保存凭证、不保存密码本身。修改车控密码后需要重新生成并填写。\n\n注意：这里要粘贴的是编码后的 64 位凭证（encode_pin.py 输出的 `->` 后面那一串），不是 6 位车控密码本身；填成 6 位密码云端会报 551101「安防密码格式错误」。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    SecureField("粘贴车控凭证（约 64 位字符串）", text: $input)
+                    SecureField("粘贴车控凭证（64 位 base64 字符串）", text: $input)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .font(.system(size: 13, design: .monospaced))
                         .padding(14)
                         .background(Pal.inset)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    if hasInput {
+                        HStack(spacing: 5) {
+                            Image(systemName: normalized != nil ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            Text(normalized != nil ? "格式正确（64 位编码凭证）" : "格式不对：需要 64 位编码凭证，不是 6 位车控密码")
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(normalized != nil ? Pal.mintDeep : Pal.red)
+                    }
                     HStack(spacing: 10) {
                         Button {
-                            model.setBeanTechCredential(input)
+                            guard let cred = normalized else { return }
+                            model.setBeanTechCredential(cred)
                             input = model.beanTechCredential ?? ""
                         } label: {
                             Text("保存凭证")
@@ -289,10 +308,11 @@ struct CredentialSheet: View {
                                 .foregroundStyle(Color.white)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
-                                .background(Pal.mintDeep)
+                                .background(normalized == nil ? Color.gray.opacity(0.4) : Pal.mintDeep)
                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         .buttonStyle(.plain)
+                        .disabled(normalized == nil)
                         if model.hasBeanTechCredential {
                             Button {
                                 input = ""

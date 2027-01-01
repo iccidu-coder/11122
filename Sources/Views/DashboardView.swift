@@ -290,7 +290,7 @@ struct DashboardView: View {
                 Text("车辆当前状态")
                     .font(.headline)
                 Spacer()
-                if let tbox = st.tboxStatus, !tbox.isEmpty {
+                if let tbox = st.tboxStatus, !tbox.isEmpty, tbox != "0" {
                     Pill(text: "T-Box \(tbox)", systemImage: "antenna.radiowaves.left.and.right", color: Pal.mintDeep)
                 }
             }
@@ -312,7 +312,7 @@ struct DashboardView: View {
                     Label(String(format: "车厢温度 %.0f℃", t), systemImage: "thermometer.medium")
                 }
                 Spacer(minLength: 4)
-                if let p = st.powerState, !p.isEmpty {
+                if let p = st.powerState, !p.isEmpty, p != "0" {
                     Label("电源 \(p)", systemImage: "power")
                 }
             }

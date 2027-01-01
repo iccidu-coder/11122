@@ -427,6 +427,9 @@ final class GWMClient {
             if code == "550002" {
                 throw GWMError.auth("车控凭证无效或已过期（550002），请核对 6 位车控密码后重新生成凭证")
             }
+            if code == "551101" {
+                throw GWMError.auth("车控凭证格式被云端拒绝(551101)：请确认填的是 encode_pin.py 输出的 64 位编码凭证（不是 6 位车控密码），重新生成后再保存")
+            }
             let desc = Parse.stringValue(Parse.ciGet(root, "description")) ?? Parse.stringValue(Parse.ciGet(root, "msg")) ?? ""
             throw GWMError.auth("authorize_bean_tech: API 返回错误码 \(code) \(desc)")
         }

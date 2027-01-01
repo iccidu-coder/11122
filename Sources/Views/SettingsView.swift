@@ -39,14 +39,23 @@ struct SettingsView: View {
 
                 Section("车控凭证（安防密码）") {
                     if model.platform.usesBeanTech {
-                        SecureField("粘贴车控凭证（约 64 位）", text: $credentialInput)
+                        SecureField("粘贴车控凭证（64 位 base64）", text: $credentialInput)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
+                        if !credentialInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            let formatOK = SessionStore.normalizeBeanTechCredential(credentialInput) != nil
+                            Text(formatOK ? "格式正确（64 位编码凭证）" : "格式不对：需要 64 位编码凭证，不是 6 位车控密码")
+                                .font(.caption2)
+                                .foregroundStyle(formatOK ? Pal.mintDeep : Pal.red)
+                        }
                         HStack {
                             Button("保存凭证") {
-                                model.setBeanTechCredential(credentialInput)
-                                credentialInput = model.beanTechCredential ?? ""
+                                if let cred = SessionStore.normalizeBeanTechCredential(credentialInput) {
+                                    model.setBeanTechCredential(cred)
+                                    credentialInput = model.beanTechCredential ?? ""
+                                }
                             }
+                            .disabled(SessionStore.normalizeBeanTechCredential(credentialInput) == nil)
                             Spacer()
                             if model.hasBeanTechCredential {
                                 Button("清除", role: .destructive) {

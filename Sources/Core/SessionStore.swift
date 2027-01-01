@@ -33,20 +33,35 @@ enum SessionStore {
 
     static let credentialAccount = "beanTechCredential"
 
+    /// 规范化并校验车控凭证：必须为 64 位 base64（[A-Za-z0-9+/]）。
+    /// 允许从「123456 -> xxxx」这类整行输出里自动截取后半段，并去掉空白/换行。
+    static func normalizeBeanTechCredential(_ raw: String) -> String? {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let range = s.range(of: "->", options: .backwards) {
+            s = String(s[range.upperBound...])
+        }
+        s = s.components(separatedBy: .whitespacesAndNewlines).joined()
+        guard s.count == 64 else { return nil }
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
+        guard s.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
+        return s
+    }
+
     static func saveBeanTechCredential(_ credential: String) {
         let trimmed = credential.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             clearBeanTechCredential()
             return
         }
-        Keychain.set(Data(trimmed.utf8), service: service, account: credentialAccount)
+        let value = normalizeBeanTechCredential(trimmed) ?? trimmed
+        Keychain.set(Data(value.utf8), service: service, account: credentialAccount)
     }
 
     static func loadBeanTechCredential() -> String? {
         guard let data = Keychain.get(service: service, account: credentialAccount),
-              let text = String(data: data, encoding: .utf8),
-              !text.isEmpty else { return nil }
-        return text
+              let text = String(data: data, encoding: .utf8) else { return nil }
+        // 历史上可能存进了整行输出（"123456 -> xxx"）或带空白，这里统一规范化；6 位密码等非法值直接视为未配置
+        return normalizeBeanTechCredential(text)
     }
 
     static func clearBeanTechCredential() {

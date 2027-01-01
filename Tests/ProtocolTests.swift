@@ -369,4 +369,21 @@ final class ProtocolTests: XCTestCase {
             "{\"vin\":\"LGWEF6A55PH123456\",\"seqNo\":\"seq1\",\"sendType\":0,\"commands\":[{\"controlType\":\"AIR_CONDITIONER_START\",\"cmdBody\":{\"allowStartEng\":1,\"operationTime\":900,\"temperature\":24}}]}"
         )
     }
+
+    // MARK: - 车控凭证格式校验（551101 修复）
+
+    func testCredentialNormalization() {
+        let valid = String(repeating: "A", count: 63) + "+"
+        XCTAssertEqual(SessionStore.normalizeBeanTechCredential(valid), valid)
+        // encode_pin.py 的整行输出：自动截取 `->` 之后的凭证
+        XCTAssertEqual(SessionStore.normalizeBeanTechCredential("123456 -> " + valid), valid)
+        // 带换行 / 空格的粘贴
+        XCTAssertEqual(SessionStore.normalizeBeanTechCredential("  " + valid + "\n"), valid)
+        // 6 位车控密码、长度不对、含非法字符 都视为非法
+        XCTAssertNil(SessionStore.normalizeBeanTechCredential("123456"))
+        XCTAssertNil(SessionStore.normalizeBeanTechCredential(String(repeating: "A", count: 63)))
+        XCTAssertNil(SessionStore.normalizeBeanTechCredential(String(repeating: "A", count: 64) + "="))
+        XCTAssertNil(SessionStore.normalizeBeanTechCredential(String(repeating: "A", count: 63) + "="))
+        XCTAssertNil(SessionStore.normalizeBeanTechCredential(""))
+    }
 }
