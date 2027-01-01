@@ -335,9 +335,8 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(CarCommands.sunroofClose().controlType, "SKYLIGNT_CLOSE")
         XCTAssertEqual(CarCommands.acStart(temp: 40).controlType, "AIR_CONDITIONER_START")
         // 温度被钳制到 17~31
-        if case .object(let pairs)? = CarCommands.acStart(temp: 40).cmdBody {
-            // 找到 temperature
-            let temp = pairs.first(where: { $0.0 == "temperature" })?.1
+        if let body = CarCommands.acStart(temp: 40).cmdBody {
+            let temp = body.first(where: { $0.0 == "temperature" })?.1
             if case .int(let v)? = temp {
                 XCTAssertEqual(v, 31)
             } else {
