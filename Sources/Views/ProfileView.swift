@@ -1,14 +1,21 @@
 import SwiftUI
 
+/// 「我的」页的弹层（合并成单个 sheet(item:)，避免多个 .sheet 修饰符互相抢占）
+enum ProfileSheet: String, Identifiable {
+    case settings
+    case credential
+    case raw
+    case history
+    case look
+
+    var id: String { rawValue }
+}
+
 /// 我的
 struct ProfileView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("appearanceMode") private var appearance: Int = 0
-    @State private var showSettings = false
-    @State private var showCredential = false
-    @State private var showRaw = false
-    @State private var showHistory = false
-    @State private var showLook = false
+    @State private var activeSheet: ProfileSheet?
     @State private var showLogoutConfirm = false
 
     private var version: String {
@@ -45,11 +52,20 @@ struct ProfileView: View {
             .padding(.bottom, 120)
         }
         .background(Pal.bg.ignoresSafeArea())
-        .sheet(isPresented: $showSettings) { SettingsView() }
-        .sheet(isPresented: $showCredential) { CredentialSheet() }
-        .sheet(isPresented: $showRaw) { RawStatusSheet(text: model.rawStatusText ?? "暂无车况数据") }
-        .sheet(isPresented: $showHistory) { HistorySheet() }
-        .sheet(isPresented: $showLook) { VehicleLookSheet() }
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .settings:
+                SettingsView()
+            case .credential:
+                CredentialSheet()
+            case .raw:
+                RawStatusSheet(text: model.rawStatusText ?? "暂无车况数据")
+            case .history:
+                HistorySheet()
+            case .look:
+                VehicleLookSheet()
+            }
+        }
         .confirmationDialog("退出登录并清除本机会话？", isPresented: $showLogoutConfirm, titleVisibility: .visible) {
             Button("退出登录", role: .destructive) {
                 model.logout()
@@ -84,7 +100,7 @@ struct ProfileView: View {
                     appearance = (appearance + 1) % 3
                 }
                 circleButton(icon: "gearshape.fill") {
-                    showSettings = true
+                    activeSheet = .settings
                 }
             }
         }
@@ -152,16 +168,16 @@ struct ProfileView: View {
     private var quickGrid: some View {
         HStack(spacing: 8) {
             ActionTile(title: "车辆管理", subtitle: model.platform.displayName, icon: "car.fill", tint: Pal.mintDeep) {
-                showSettings = true
+                activeSheet = .settings
             }
             ActionTile(title: "车控凭证", subtitle: model.hasBeanTechCredential ? "已配置" : "未配置", icon: "key.fill", tint: model.hasBeanTechCredential ? Pal.mintDeep : Pal.amber) {
-                showCredential = true
+                activeSheet = .credential
             }
             ActionTile(title: "原始车况", subtitle: "JSON", icon: "curlybraces", tint: Pal.indigo, disabled: model.rawStatusText == nil) {
-                showRaw = true
+                activeSheet = .raw
             }
             ActionTile(title: "操作记录", subtitle: "\(model.commandHistory.count) 条", icon: "clock.arrow.circlepath", tint: Pal.purple) {
-                showHistory = true
+                activeSheet = .history
             }
         }
     }
@@ -175,7 +191,7 @@ struct ProfileView: View {
             }
             divider
             menuRow(icon: "paintpalette.fill", tint: Pal.mintDeep, title: "车辆外观（颜色 / 车牌）", value: lookSummary) {
-                showLook = true
+                activeSheet = .look
             }
             divider
             menuRow(icon: "arrow.clockwise", tint: Pal.blue, title: "刷新车况", value: agoText(model.lastUpdated)) {
@@ -183,15 +199,15 @@ struct ProfileView: View {
             }
             divider
             menuRow(icon: "key.fill", tint: Pal.mintDeep, title: "车控凭证（安防密码）", value: model.hasBeanTechCredential ? "已配置" : "未配置") {
-                showCredential = true
+                activeSheet = .credential
             }
             divider
             menuRow(icon: "doc.text.magnifyingglass", tint: Pal.indigo, title: "原始车况 JSON", value: "调试") {
-                showRaw = true
+                activeSheet = .raw
             }
             divider
             menuRow(icon: "info.circle.fill", tint: Pal.purple, title: "关于 GWM 钥匙", value: "v\(version)") {
-                showSettings = true
+                activeSheet = .settings
             }
             divider
             Button {

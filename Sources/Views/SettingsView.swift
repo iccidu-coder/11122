@@ -1,12 +1,18 @@
 import SwiftUI
 import UIKit
 
+enum SettingsSheet: String, Identifiable {
+    case rawStatus
+    case look
+
+    var id: String { rawValue }
+}
+
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var credentialInput: String = ""
-    @State private var showRawStatus = false
-    @State private var showLook = false
+    @State private var activeSheet: SettingsSheet?
 
     private var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
@@ -40,7 +46,7 @@ struct SettingsView: View {
 
                 Section("车辆外观") {
                     Button {
-                        showLook = true
+                        activeSheet = .look
                     } label: {
                         LabeledContent("车身颜色 / 车牌号", value: model.plate.isEmpty ? model.paint.name : "\(model.paint.name) · \(model.plate)")
                     }
@@ -97,7 +103,7 @@ struct SettingsView: View {
 
                 Section("高级") {
                     Button {
-                        showRawStatus = true
+                        activeSheet = .rawStatus
                     } label: {
                         LabeledContent("原始车况 JSON", value: model.rawStatusText == nil ? "暂无" : "查看")
                     }
@@ -124,11 +130,13 @@ struct SettingsView: View {
             .onAppear {
                 credentialInput = model.beanTechCredential ?? ""
             }
-            .sheet(isPresented: $showRawStatus) {
-                RawStatusSheet(text: model.rawStatusText ?? "暂无车况数据")
-            }
-            .sheet(isPresented: $showLook) {
-                VehicleLookSheet()
+            .sheet(item: $activeSheet) { sheet in
+                switch sheet {
+                case .rawStatus:
+                    RawStatusSheet(text: model.rawStatusText ?? "暂无车况数据")
+                case .look:
+                    VehicleLookSheet()
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

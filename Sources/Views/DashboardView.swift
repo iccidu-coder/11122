@@ -14,10 +14,16 @@ func agoText(_ date: Date?) -> String {
 
 // MARK: - 车况页
 
+enum DashboardSheet: String, Identifiable {
+    case settings
+    case look
+
+    var id: String { rawValue }
+}
+
 struct DashboardView: View {
     @EnvironmentObject var model: AppModel
-    @State private var showSettings = false
-    @State private var showLook = false
+    @State private var activeSheet: DashboardSheet?
     @State private var pendingSpec: CommandSpec?
     var goRemote: () -> Void
 
@@ -51,11 +57,13 @@ struct DashboardView: View {
         .refreshable {
             await model.refreshStatus()
         }
-        .sheet(isPresented: $showSettings) {
-            SettingsView()
-        }
-        .sheet(isPresented: $showLook) {
-            VehicleLookSheet()
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .settings:
+                SettingsView()
+            case .look:
+                VehicleLookSheet()
+            }
         }
         .confirmationDialog(
             pendingSpec?.confirmMessage ?? "",
@@ -114,7 +122,7 @@ struct DashboardView: View {
                 Task { await model.refreshStatus() }
             }
             circleButton(icon: "gearshape.fill", spinning: false) {
-                showSettings = true
+                activeSheet = .settings
             }
         }
     }
@@ -213,7 +221,7 @@ struct DashboardView: View {
             .frame(maxWidth: .infinity)
             .frame(height: 136)
             .contentShape(Rectangle())
-            .onTapGesture { showLook = true }
+            .onTapGesture { activeSheet = .look }
 
             Text("轻点车辆可设置颜色 / 车牌")
                 .font(.system(size: 10))
