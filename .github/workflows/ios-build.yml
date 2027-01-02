@@ -15,13 +15,19 @@ jobs:
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
+      - name: Pick available iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=sorted([x for devs in d.values() for x in devs if 'iPhone' in x['name']], key=lambda x: x['name']); print(c[0]['udid'] if c else '')")
+          echo "device_id=$UDID" >> "$GITHUB_OUTPUT"
+          echo "selected simulator: $UDID"
       - name: Run unit tests
         run: |
           set -o pipefail
           xcodebuild test \
             -project GWMKey.xcodeproj \
             -scheme GWMKey \
-            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.device_id }}" \
             -derivedDataPath build-test \
             CODE_SIGNING_ALLOWED=NO
 
