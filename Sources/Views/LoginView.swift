@@ -8,6 +8,7 @@ struct LoginView: View {
     @State private var logging = false
     @State private var errorText: String?
     @State private var countdown = 0
+    @State private var countdownToken = 0
 
     private var phoneReady: Bool { phone.trimmingCharacters(in: .whitespaces).count >= 11 }
     private var codeReady: Bool { code.trimmingCharacters(in: .whitespaces).count >= 4 }
@@ -126,6 +127,12 @@ struct LoginView: View {
                 try await model.login(phone: p, code: c)
             } catch {
                 errorText = error.localizedDescription
+                // 验证码失效/错误：清空输入并立刻允许重新获取（只认最新一条短信的验证码）
+                if error.localizedDescription.contains("验证码") {
+                    code = ""
+                    countdownToken += 1
+                    countdown = 0
+                }
             }
             logging = false
         }
@@ -133,9 +140,12 @@ struct LoginView: View {
 
     private func startCountdown() {
         countdown = 60
+        countdownToken += 1
+        let token = countdownToken
         Task { @MainActor in
-            while countdown > 0 {
+            while countdown > 0 && countdownToken == token {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if countdownToken != token { break }
                 countdown -= 1
             }
         }

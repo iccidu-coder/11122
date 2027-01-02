@@ -674,8 +674,18 @@ final class GWMClient {
             if code == "550002" {
                 throw GWMError.auth("车辆要求车控凭证(550002)：请到「设置 → 车控凭证」粘贴由 6 位车控密码生成的凭证后再试")
             }
-            let desc = Parse.stringValue(Parse.ciGet(root, "description")) ?? Parse.stringValue(Parse.ciGet(root, "msg")) ?? ""
-            throw GWMError.auth("\(operation): API 返回错误码 \(code) \(desc)")
+            let desc = Parse.stringValue(Parse.ciGet(root, "message"))
+                ?? Parse.stringValue(Parse.ciGet(root, "description"))
+                ?? Parse.stringValue(Parse.ciGet(root, "msg"))
+                ?? ""
+            // 7000000 = 验证码已失效（短信登录最常见）；给出直接可操作的提示
+            if code == "7000000" {
+                throw GWMError.auth("短信验证码已失效，请点「获取验证码」重新发送，只输入最新一条短信里的 6 位数字")
+            }
+            if desc.isEmpty {
+                throw GWMError.auth("\(operation): API 返回错误码 \(code)")
+            }
+            throw GWMError.auth("\(operation): \(desc)（错误码 \(code)）")
         }
         var dataValue = Parse.ciGet(root, "data")
         if dataValue == nil || dataValue is NSNull {
