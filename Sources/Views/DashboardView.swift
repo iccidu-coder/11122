@@ -207,25 +207,22 @@ struct DashboardView: View {
                 Pill(text: "云端在线", systemImage: "cloud.fill", color: Pal.mintDeep)
             }
 
-            ZStack {
-                Ellipse()
-                    .fill(Pal.mint.opacity(0.10))
-                    .frame(width: 250, height: 92)
-                    .blur(radius: 12)
-                CarArtView(paint: model.paint)
-                    .frame(height: 128)
-                    .padding(.horizontal, 2)
+            // 3D 哈弗 H6 第三代（曜石黑默认）：左右滑动旋转，轻点进入外观设置
+            CarShowcaseView(paint: model.paint, initialYaw: 26, onTap: { goLook() })
+                .frame(height: 152)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 2)
+
+            HStack(spacing: 6) {
+                Text("哈弗 H6 · 第三代")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.primary.opacity(0.75))
+                Text("左右滑动旋转 · 轻点设置颜色/车牌")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 136)
-            .contentShape(Rectangle())
-            .onTapGesture { goLook() }
-
-            Text("轻点车辆可设置颜色 / 车牌")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 2)
+            .padding(.bottom, 2)
 
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 3) {

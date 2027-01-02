@@ -122,16 +122,14 @@ struct RemoteView: View {
 
     private var heroCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                Ellipse()
-                    .fill(Pal.mint.opacity(0.10))
-                    .frame(width: 230, height: 80)
-                    .blur(radius: 12)
-                CarArtView(paint: model.paint)
-                    .frame(height: 116)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 122)
+            CarShowcaseView(paint: model.paint, initialYaw: 26)
+                .frame(height: 138)
+                .frame(maxWidth: .infinity)
+
+            Text("哈弗 H6 · 第三代 · 左右滑动旋转")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
 
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
