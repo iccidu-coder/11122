@@ -307,101 +307,116 @@ struct PlateBadge: View {
     }
 }
 
-// MARK: - 车辆外观设置面板
+// MARK: - 车辆外观设置（页面，也是「设置」里的一个独立选项）
 
-struct VehicleLookSheet: View {
+struct VehicleLookPage: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var plateInput = ""
+    @State private var saved = false
 
     private let paintColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    // 预览
-                    VStack(spacing: 8) {
-                        CarArtView(paint: model.paint)
-                            .frame(height: 138)
-                            .frame(maxWidth: .infinity)
-                        HStack(spacing: 8) {
-                            if model.plate.isEmpty {
-                                Text("未设置车牌").font(.caption2).foregroundStyle(.secondary)
-                            } else {
-                                PlateBadge(text: model.plate)
-                            }
-                            Text(model.paint.name)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                // 预览
+                VStack(spacing: 8) {
+                    CarArtView(paint: model.paint)
+                        .frame(height: 138)
+                        .frame(maxWidth: .infinity)
+                    HStack(spacing: 8) {
+                        if model.plate.isEmpty {
+                            Text("未设置车牌").font(.caption2).foregroundStyle(.secondary)
+                        } else {
+                            PlateBadge(text: model.plate)
                         }
-                    }
-                    .padding(.vertical, 14)
-                    .frame(maxWidth: .infinity)
-                    .background(
-                        LinearGradient(
-                            colors: [Pal.mint.opacity(0.10), Pal.inset],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Pal.stroke, lineWidth: 1))
-
-                    // 车身颜色
-                    Text("车身颜色")
-                        .font(.headline)
-                    LazyVGrid(columns: paintColumns, spacing: 12) {
-                        ForEach(CarPaint.allCases) { p in
-                            paintSwatch(p)
-                        }
-                    }
-
-                    // 车牌号
-                    Text("车牌号")
-                        .font(.headline)
-                    VStack(alignment: .leading, spacing: 8) {
-                        TextField("例如 皖A·D12345（留空则不显示）", text: $plateInput)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .font(.system(size: 17, weight: .semibold, design: .rounded))
-                            .padding(14)
-                            .background(Pal.inset)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        Text("蓝牌/绿牌外观自动识别（8 位按新能源绿牌样式显示）。车牌与颜色仅保存在本机，按车辆 VIN 分别记住。")
+                        Text(model.paint.name)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
+                }
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity)
+                .background(
+                    LinearGradient(
+                        colors: [Pal.mint.opacity(0.10), Pal.inset],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Pal.stroke, lineWidth: 1))
 
+                // 车身颜色
+                Text("车身颜色（点选立即生效）")
+                    .font(.headline)
+                LazyVGrid(columns: paintColumns, spacing: 12) {
+                    ForEach(CarPaint.allCases) { p in
+                        paintSwatch(p)
+                    }
+                }
+
+                // 车牌号
+                Text("车牌号")
+                    .font(.headline)
+                VStack(alignment: .leading, spacing: 8) {
+                    TextField("例如 皖A·D12345（留空则不显示）", text: $plateInput)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .padding(14)
+                        .background(Pal.inset)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    Text("蓝牌 / 绿牌外观自动识别（8 位按新能源绿牌样式显示）。车牌与颜色仅保存在本机，按车辆 VIN 分别记住。")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Button {
+                    model.setPlate(plateInput)
+                    saved = true
+                    showSavedHint()
+                } label: {
+                    Text(saved ? "已保存，点这里返回" : "保存车牌")
+                        .font(.headline)
+                        .foregroundStyle(Color.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Pal.mintDeep)
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                if saved {
                     Button {
-                        model.setPlate(plateInput)
                         dismiss()
                     } label: {
-                        Text("保存并返回")
-                            .font(.headline)
-                            .foregroundStyle(Color.white)
+                        Text("返回上一页")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Pal.mintDeep)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(Pal.mintDeep)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .padding(.vertical, 12)
+                            .background(Pal.mintSoft)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(16)
             }
-            .background(Pal.bg.ignoresSafeArea())
-            .navigationTitle("车辆外观")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("取消") { dismiss() }
-                }
-            }
-            .onAppear {
-                plateInput = model.plate
-            }
+            .padding(16)
+            .padding(.bottom, 30)
         }
+        .background(Pal.bg.ignoresSafeArea())
+        .navigationTitle("车辆外观")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            plateInput = model.plate
+        }
+    }
+
+    private func showSavedHint() {
+        // 颜色已实时生效；车牌保存后给个轻提示
     }
 
     private func paintSwatch(_ p: CarPaint) -> some View {
@@ -440,5 +455,21 @@ struct VehicleLookSheet: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// 以弹层形式打开车辆外观（仅用于没有导航栈的入口，如车况页）
+struct VehicleLookSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VehicleLookPage()
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("关闭") { dismiss() }
+                    }
+                }
+        }
     }
 }

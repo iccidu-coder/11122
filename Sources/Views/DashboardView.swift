@@ -16,7 +16,6 @@ func agoText(_ date: Date?) -> String {
 
 enum DashboardSheet: String, Identifiable {
     case settings
-    case look
 
     var id: String { rawValue }
 }
@@ -26,6 +25,7 @@ struct DashboardView: View {
     @State private var activeSheet: DashboardSheet?
     @State private var pendingSpec: CommandSpec?
     var goRemote: () -> Void
+    var goLook: () -> Void
 
     var body: some View {
         ScrollView {
@@ -61,8 +61,6 @@ struct DashboardView: View {
             switch sheet {
             case .settings:
                 SettingsView()
-            case .look:
-                VehicleLookSheet()
             }
         }
         .confirmationDialog(
@@ -221,7 +219,7 @@ struct DashboardView: View {
             .frame(maxWidth: .infinity)
             .frame(height: 136)
             .contentShape(Rectangle())
-            .onTapGesture { activeSheet = .look }
+            .onTapGesture { goLook() }
 
             Text("轻点车辆可设置颜色 / 车牌")
                 .font(.system(size: 10))

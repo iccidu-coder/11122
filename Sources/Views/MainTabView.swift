@@ -42,6 +42,8 @@ enum AppTab: Int, CaseIterable {
 struct MainTabView: View {
     @EnvironmentObject var model: AppModel
     @State private var tab: AppTab = .dashboard
+    /// 车况页点车 -> 切到「我的」并自动推入车辆外观页
+    @State private var pendingOpenLook = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -50,7 +52,13 @@ struct MainTabView: View {
             Group {
                 switch tab {
                 case .dashboard:
-                    DashboardView(goRemote: { tab = .remote })
+                    DashboardView(
+                        goRemote: { tab = .remote },
+                        goLook: {
+                            pendingOpenLook = true
+                            tab = .profile
+                        }
+                    )
                 case .remote:
                     RemoteView()
                 case .trip:
@@ -58,7 +66,7 @@ struct MainTabView: View {
                 case .fuel:
                     FuelView()
                 case .profile:
-                    ProfileView()
+                    ProfileView(autoOpenLook: $pendingOpenLook)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
